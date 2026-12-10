@@ -1,0 +1,2722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>S7-1500 / VFD Industrial Automation &amp; PLC Demo Bay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & INDUSTRIAL THEME
+       ========================================================================== */
+    :root {
+      --bg-bay: #090d13;
+      --bg-bay-radial: radial-gradient(circle at 50% 18%, #182232 0%, #0d131d 58%, #070a0f 100%);
+      --panel-dark: #111824;
+      --panel-mid: #1a2434;
+      --panel-light: #253349;
+      --steel-dark: #1c222c;
+      --steel-mid: #2b3442;
+      --steel-light: #465366;
+      --alu-grad: linear-gradient(180deg, #5d6a7d 0%, #3b4554 45%, #242b36 100%);
+      --enclosure-grad: linear-gradient(145deg, #283140 0%, #19202b 52%, #11161f 100%);
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.32);
+
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --accent-cyan: #22d3ee;
+      --accent-green: #22c55e;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+      --accent-blue: #3b82f6;
+
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+      --shadow-heavy: 0 22px 45px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.45);
+      --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -2px 5px rgba(0, 0, 0, 0.55);
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-bay);
+      background-image: var(--bg-bay-radial);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* Subtle industrial grid floor & ambient lighting */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+      background-size: 36px 36px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ==========================================================================
+       TOP COMMAND HEADER & CAMERA ZONE BAR
+       ========================================================================== */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: rgba(11, 16, 25, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0ea5e9 0%, #1d4ed8 100%);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.04em;
+      color: #fff;
+      box-shadow: 0 0 18px rgba(14, 165, 233, 0.35), inset 0 1px 0 rgba(255,255,255,0.4);
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-pill {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .live-pill.faulted {
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .live-pill.stopped {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    /* Camera / Focus Zone Switcher */
+    .camera-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      background: rgba(17, 24, 36, 0.9);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .cam-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cam-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .cam-btn.active {
+      background: linear-gradient(180deg, #25364e 0%, #192436 100%);
+      color: #fff;
+      border-color: rgba(56, 189, 248, 0.45);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+
+    /* Right Telemetry & Utility Actions */
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .scan-readout {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      gap: 10px;
+    }
+
+    .scan-readout strong {
+      color: var(--accent-cyan);
+      font-weight: 600;
+    }
+
+    .util-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: linear-gradient(180deg, #232f42 0%, #161f2e 100%);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .util-btn:hover {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.18);
+    }
+
+    .util-btn.active-drawer {
+      border-color: var(--accent-cyan);
+      background: rgba(34, 211, 238, 0.14);
+      color: #a5f3fc;
+    }
+
+    /* ==========================================================================
+       DEMO ROOM STAGE & CAMERA FOCUS TRANSFORMS
+       ========================================================================== */
+    .demo-stage-wrapper {
+      flex: 1;
+      padding: 20px;
+      max-width: 1680px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .demo-room-grid {
+      display: grid;
+      grid-template-columns: 1.08fr 1.18fr;
+      gap: 20px;
+      align-items: start;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .left-column {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Camera Focus States */
+    .demo-room-grid[data-focus="cabinet"] .station-cabinet {
+      transform: scale(1.015);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5), 0 26px 55px rgba(0, 0, 0, 0.75);
+    }
+    .demo-room-grid[data-focus="cabinet"] .station-hmi,
+    .demo-room-grid[data-focus="cabinet"] .station-rig {
+      opacity: 0.68;
+      filter: saturate(0.75);
+    }
+
+    .demo-room-grid[data-focus="hmi"] .station-hmi {
+      transform: scale(1.015);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5), 0 26px 55px rgba(0, 0, 0, 0.75);
+    }
+    .demo-room-grid[data-focus="hmi"] .station-cabinet,
+    .demo-room-grid[data-focus="hmi"] .station-rig {
+      opacity: 0.68;
+      filter: saturate(0.75);
+    }
+
+    .demo-room-grid[data-focus="rig"] .station-rig {
+      transform: scale(1.012);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5), 0 26px 55px rgba(0, 0, 0, 0.75);
+    }
+    .demo-room-grid[data-focus="rig"] .station-cabinet,
+    .demo-room-grid[data-focus="rig"] .station-hmi {
+      opacity: 0.68;
+      filter: saturate(0.75);
+    }
+
+    /* ==========================================================================
+       STATION ENCLOSURES (SKEUOMORPHIC INDUSTRIAL PANELS)
+       ========================================================================== */
+    .station-card {
+      background: var(--enclosure-grad);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-heavy), var(--shadow-inset);
+      padding: 16px;
+      position: relative;
+      transition: transform 0.35s ease, opacity 0.35s ease, filter 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    /* Corner mounting screws */
+    .station-card::before,
+    .station-card::after {
+      content: "";
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #94a3b8, #334155 70%, #0f172a);
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.4), 0 1px 2px rgba(0,0,0,0.8);
+      top: 10px;
+      pointer-events: none;
+    }
+    .station-card::before { left: 10px; }
+    .station-card::after { right: 10px; }
+
+    .station-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 18px 14px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      margin-bottom: 14px;
+    }
+
+    .station-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nameplate {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: #0b0f17;
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.9);
+    }
+
+    .station-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .station-subtitle {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    /* ==========================================================================
+       LED INDICATORS & PILOT LIGHTS
+       ========================================================================== */
+    .led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #1e293b;
+      border: 1px solid rgba(0, 0, 0, 0.75);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+      display: inline-block;
+      transition: all 0.08s ease;
+    }
+
+    .led.green.on {
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e, 0 0 14px rgba(34, 197, 94, 0.55), inset 0 -1px 2px rgba(0,0,0,0.3);
+    }
+    .led.amber.on {
+      background: #f59e0b;
+      box-shadow: 0 0 8px #f59e0b, 0 0 14px rgba(245, 158, 11, 0.55), inset 0 -1px 2px rgba(0,0,0,0.3);
+    }
+    .led.red.on {
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444, 0 0 16px rgba(239, 68, 68, 0.65), inset 0 -1px 2px rgba(0,0,0,0.3);
+    }
+    .led.cyan.on {
+      background: #22d3ee;
+      box-shadow: 0 0 8px #22d3ee, 0 0 14px rgba(34, 211, 238, 0.55);
+    }
+    .led.blink {
+      animation: ledPulse 0.45s infinite alternate;
+    }
+
+    @keyframes ledPulse {
+      from { opacity: 0.35; }
+      to { opacity: 1; }
+    }
+
+    /* ==========================================================================
+       STATION 1: MAIN PLC CONTROL CABINET & DIN-RAIL RACK
+       ========================================================================== */
+    .cabinet-inner {
+      background: linear-gradient(180deg, #0d121a 0%, #121823 100%);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* DIN Rail bar */
+    .din-rail-rack {
+      position: relative;
+      background: repeating-linear-gradient(
+        90deg,
+        #3f4a5a 0px,
+        #526075 18px,
+        #333d4b 20px,
+        #4c596d 38px
+      );
+      height: 12px;
+      border-radius: 3px;
+      margin: 6px 0 2px;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      border: 1px solid #1e2530;
+    }
+
+    .rack-modules {
+      display: grid;
+      grid-template-columns: 0.95fr 1.25fr 1fr 1fr 1.15fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .plc-mod {
+      background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 6%, #64748b 100%);
+      color: #0f172a;
+      border-radius: 7px;
+      padding: 8px 7px;
+      border: 1px solid #1e293b;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 228px;
+      position: relative;
+    }
+
+    .plc-mod.dark-mod {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 12%, #0f172a 100%);
+      color: #f1f5f9;
+      border-color: #090d14;
+    }
+
+    .mod-header {
+      border-bottom: 1px solid rgba(15, 23, 42, 0.25);
+      padding-bottom: 5px;
+      margin-bottom: 6px;
+    }
+
+    .dark-mod .mod-header {
+      border-bottom-color: rgba(148, 163, 184, 0.2);
+    }
+
+    .mod-type {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .mod-model {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .mod-status-block {
+      background: rgba(15, 23, 42, 0.88);
+      color: #e2e8f0;
+      border-radius: 5px;
+      padding: 6px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .led-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .led-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 8.5px;
+      font-weight: 600;
+    }
+
+    .channel-matrix {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 5px;
+      border-radius: 5px;
+      margin: 4px 0;
+    }
+
+    .ch-cell {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      color: #cbd5e1;
+      padding: 2px 4px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .term-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 3px;
+      margin-top: auto;
+      padding-top: 6px;
+    }
+
+    .term-screw {
+      height: 14px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, #94a3b8, #475569);
+      border: 1px solid #0f172a;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 7px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    /* VFD OLED Display inside PLC Cabinet */
+    .vfd-screen {
+      background: #06141a;
+      border: 1px solid #0e7490;
+      border-radius: 5px;
+      padding: 6px;
+      font-family: var(--font-mono);
+      color: #22d3ee;
+      box-shadow: inset 0 0 12px rgba(34, 211, 238, 0.16);
+    }
+
+    .vfd-main-val {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.15;
+      text-shadow: 0 0 8px rgba(34, 211, 238, 0.5);
+    }
+
+    .vfd-sub {
+      font-size: 8.5px;
+      color: #67e8f9;
+      display: flex;
+      justify-content: space-between;
+      margin-top: 3px;
+    }
+
+    /* Lower Cabinet Row: MCB Circuit Breakers + Terminal Bus */
+    .cabinet-lower {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 10px;
+    }
+
+    .mcb-bank {
+      background: #141c29;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .breaker-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: #cbd5e1;
+    }
+
+    .breaker-switch {
+      appearance: none;
+      width: 34px;
+      height: 46px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border: 1px solid #0f172a;
+      cursor: pointer;
+      position: relative;
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.2), 0 3px 6px rgba(0,0,0,0.5);
+    }
+
+    .breaker-switch::after {
+      content: "ON";
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      height: 18px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, #ef4444 0%, #991b1b 100%);
+      color: #fff;
+      font-size: 8px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      top: 4px;
+      transition: all 0.16s ease;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.6);
+    }
+
+    .breaker-switch:not(.tripped)::after {
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      top: 4px;
+    }
+
+    .breaker-switch.tripped::after {
+      content: "OFF";
+      background: linear-gradient(180deg, #64748b 0%, #334155 100%);
+      top: 23px;
+    }
+
+    .bus-summary {
+      background: #141c29;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .bus-line {
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-secondary);
+    }
+
+    .bus-line strong {
+      color: #f8fafc;
+    }
+
+    /* ==========================================================================
+       STATION 2: OPERATOR HMI & CONTROL DESK
+       ========================================================================== */
+    .hmi-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1.15fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    /* Physical Pushbuttons & Controls */
+    .control-panel-box {
+      background: linear-gradient(180deg, #1b2432 0%, #121822 100%);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+
+    .pb-matrix {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .pb-item {
+      background: rgba(10, 15, 24, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pb-btn {
+      appearance: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      cursor: pointer;
+      position: relative;
+      border: 3px solid #334155;
+      box-shadow: 0 5px 10px rgba(0, 0, 0, 0.65), inset 0 2px 4px rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .pb-btn:active {
+      transform: translateY(2px) scale(0.97);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.7), inset 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    .pb-start {
+      background: radial-gradient(circle at 35% 30%, #4ade80, #16a34a 65%, #14532d);
+    }
+    .pb-start.active-state {
+      box-shadow: 0 0 16px rgba(34, 197, 94, 0.65), inset 0 2px 4px rgba(255,255,255,0.5);
+    }
+
+    .pb-stop {
+      background: radial-gradient(circle at 35% 30%, #f87171, #dc2626 65%, #7f1d1d);
+    }
+
+    .pb-reset {
+      background: radial-gradient(circle at 35% 30%, #60a5fa, #2563eb 65%, #1e3a8a);
+    }
+
+    .pb-jog {
+      background: radial-gradient(circle at 35% 30%, #fbbf24, #d97706 65%, #78350f);
+    }
+
+    .pb-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #e2e8f0;
+    }
+
+    /* E-Stop Mushroom + Selector + Speed Pot */
+    .safety-speed-row {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 12px;
+      align-items: center;
+      background: rgba(10, 15, 24, 0.85);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .estop-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .estop-collar {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #facc15, #ca8a04);
+      padding: 5px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.7);
+      border: 1px solid #0f172a;
+    }
+
+    .estop-mushroom {
+      appearance: none;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #ff6b6b, #dc2626 65%, #7f1d1d);
+      border: 2px solid #450a0a;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #450a0a, 0 8px 14px rgba(0,0,0,0.7), inset 0 3px 6px rgba(255,255,255,0.4);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .estop-mushroom.latched {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #450a0a, inset 0 3px 8px rgba(0,0,0,0.65), 0 0 18px rgba(239, 68, 68, 0.7);
+    }
+
+    .speed-control {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mode-toggle-bar {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mode-pill-btn {
+      flex: 1;
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: #172030;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 5px 6px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-pill-btn.active {
+      background: rgba(34, 211, 238, 0.16);
+      border-color: var(--accent-cyan);
+      color: #ecfeff;
+    }
+
+    .slider-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #cbd5e1;
+    }
+
+    input[type="range"].industrial-slider {
+      width: 100%;
+      accent-color: var(--accent-cyan);
+      cursor: pointer;
+      height: 6px;
+      border-radius: 999px;
+      background: #263348;
+    }
+
+    /* Interactive HMI Touch Screen */
+    .hmi-bezel {
+      background: #070a0f;
+      border: 3px solid #334155;
+      border-radius: 10px;
+      padding: 8px;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.9), 0 8px 20px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .hmi-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #101927;
+      padding: 5px 8px;
+      border-radius: 5px;
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      font-family: var(--font-mono);
+      font-size: 10px;
+    }
+
+    .hmi-tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .hmi-tab {
+      appearance: none;
+      border: 1px solid transparent;
+      background: #172234;
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      padding: 3px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .hmi-tab.active {
+      background: #0284c7;
+      color: #fff;
+    }
+
+    .hmi-viewport {
+      background: linear-gradient(180deg, #0b1320 0%, #070c14 100%);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 6px;
+      padding: 8px;
+      min-height: 178px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hmi-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .hmi-kpi {
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 5px;
+      padding: 5px 6px;
+    }
+
+    .hmi-kpi span {
+      display: block;
+      font-size: 8px;
+      color: #94a3b8;
+    }
+
+    .hmi-kpi strong {
+      font-size: 12px;
+      color: #38bdf8;
+    }
+
+    .alarm-log-box {
+      max-height: 120px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .alarm-entry {
+      padding: 4px 6px;
+      border-radius: 4px;
+      background: rgba(239, 68, 68, 0.12);
+      border-left: 3px solid #ef4444;
+      color: #fecaca;
+      font-size: 9.5px;
+    }
+
+    .alarm-entry.info {
+      background: rgba(56, 189, 248, 0.1);
+      border-left-color: #38bdf8;
+      color: #bae6fd;
+    }
+
+    /* ==========================================================================
+       STATION 3: AUTOMATED CONVEYOR, MOTOR, ACTUATOR & PROCESS RIG
+       ========================================================================== */
+    .rig-top-row {
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    /* Conveyor & Mechanical Assembly */
+    .conveyor-bay {
+      background: linear-gradient(180deg, #0d131d 0%, #131b29 100%);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .conveyor-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 175px;
+      border-radius: 8px;
+      background: radial-gradient(circle at 50% 25%, #1d293b 0%, #0a0f18 100%);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      overflow: hidden;
+    }
+
+    canvas#rigCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .rig-sensors-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+    }
+
+    .sensor-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 5px;
+      background: #172030;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #cbd5e1;
+    }
+
+    /* Andon Stack Light Tower */
+    .andon-tower-box {
+      background: linear-gradient(180deg, #161f2e 0%, #0e141f 100%);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stack-light-svg {
+      width: 78px;
+      height: 158px;
+    }
+
+    .stack-caption {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    /* Bottom Rig Row: 3-Phase AC Motor + Analog Process Tank + Fault Injector */
+    .rig-bottom-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.15fr;
+      gap: 12px;
+    }
+
+    .sub-rig-card {
+      background: linear-gradient(180deg, #17202f 0%, #101622 100%);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sub-rig-title {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .motor-visual-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .motor-svg {
+      width: 82px;
+      height: 68px;
+      flex-shrink: 0;
+    }
+
+    .motor-telemetry {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+    }
+
+    .motor-telemetry div {
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-secondary);
+    }
+
+    .motor-telemetry strong {
+      color: #f8fafc;
+    }
+
+    .tank-gauge-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .tank-svg {
+      width: 64px;
+      height: 76px;
+      flex-shrink: 0;
+    }
+
+    .fault-btn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .fault-inj-btn {
+      appearance: none;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      background: rgba(127, 29, 29, 0.22);
+      color: #fca5a5;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      padding: 6px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+    }
+
+    .fault-inj-btn:hover {
+      background: rgba(220, 38, 38, 0.35);
+      color: #fff;
+      border-color: #ef4444;
+    }
+
+    .fault-inj-btn.active-fault {
+      background: #dc2626;
+      color: #fff;
+      border-color: #fecaca;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.6);
+    }
+
+    /* ==========================================================================
+       SLIDE-OVER I/O & LADDER TAG INSPECTOR DRAWER
+       ========================================================================== */
+    .inspector-drawer {
+      position: fixed;
+      top: 62px;
+      right: 16px;
+      width: min(460px, calc(100vw - 32px));
+      max-height: calc(100vh - 82px);
+      background: rgba(12, 18, 29, 0.96);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .inspector-drawer.open {
+      display: flex;
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(23, 33, 50, 0.9);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .drawer-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .close-btn {
+      appearance: none;
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .close-btn:hover {
+      color: #fff;
+      border-color: var(--accent-red);
+    }
+
+    .drawer-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .io-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .io-table th, .io-table td {
+      padding: 5px 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      text-align: left;
+    }
+
+    .io-table th {
+      color: var(--text-secondary);
+      font-size: 9.5px;
+      text-transform: uppercase;
+    }
+
+    .tag-badge-on {
+      color: #4ade80;
+      font-weight: 700;
+    }
+    .tag-badge-off {
+      color: #64748b;
+    }
+
+    .rung-box {
+      background: #080d16;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 6px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .rung-line {
+      padding: 4px 6px;
+      border-radius: 4px;
+      background: rgba(30, 41, 59, 0.35);
+      color: #94a3b8;
+    }
+
+    .rung-line.energized {
+      background: rgba(34, 197, 94, 0.14);
+      border-left: 3px solid #22c55e;
+      color: #dcfce7;
+    }
+
+    .rung-line.faulted {
+      background: rgba(239, 68, 68, 0.16);
+      border-left: 3px solid #ef4444;
+      color: #fecaca;
+    }
+
+    /* ==========================================================================
+       GITHUB PAGES DEPLOY MODAL
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 14, 0.78);
+      backdrop-filter: blur(6px);
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #111827;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      max-width: 540px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
+    }
+
+    .modal-card h3 {
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+    .modal-card p {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+      margin-bottom: 12px;
+    }
+
+    .code-snippet {
+      background: #060a11;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #38bdf8;
+      margin-bottom: 14px;
+      white-space: pre-wrap;
+    }
+
+    /* ==========================================================================
+       RESPONSIVE BREAKPOINTS
+       ========================================================================== */
+    @media (max-width: 1180px) {
+      .demo-room-grid {
+        grid-template-columns: 1fr;
+      }
+      .rig-bottom-row {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .rack-modules {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .hmi-grid,
+      .rig-top-row,
+      .rig-bottom-row,
+      .cabinet-lower {
+        grid-template-columns: 1fr;
+      }
+      .scan-readout {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ======================================================================
+         TOP HEADER & CAMERA ZONE SELECTOR
+         ====================================================================== -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">PLC</div>
+        <div>
+          <div class="brand-title">
+            <span>Control Bay 04 — PLC &amp; VFD Demo Room</span>
+            <span id="plcStatusPill" class="live-pill">
+              <span class="live-dot"></span>
+              <span id="plcStatusText">RUN</span>
+            </span>
+          </div>
+          <div class="brand-sub">S7-1512C PN • G120C VFD • 3-Phase Conveyor &amp; Pneumatic Sort Rig</div>
+        </div>
+      </div>
+
+      <nav class="camera-bar" aria-label="Demo Room Camera Focus">
+        <button class="cam-btn active" data-cam="all">Full Bay</button>
+        <button class="cam-btn" data-cam="cabinet">PLC &amp; VFD Rack</button>
+        <button class="cam-btn" data-cam="hmi">HMI &amp; Pushbuttons</button>
+        <button class="cam-btn" data-cam="rig">Conveyor &amp; Motor Rig</button>
+      </nav>
+
+      <div class="top-actions">
+        <div class="scan-readout">
+          <span>SCAN: <strong id="scanTimeVal">2.4ms</strong></span>
+          <span>CYCLES: <strong id="scanCountVal">0</strong></span>
+        </div>
+        <button id="toggleInspectorBtn" class="util-btn" type="button">I/O &amp; Ladder Tag Inspector</button>
+        <button id="openPagesModalBtn" class="util-btn" type="button">GitHub Pages</button>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         MAIN DEMO ROOM STAGE
+         ====================================================================== -->
+    <main class="demo-stage-wrapper">
+      <div id="demoRoomGrid" class="demo-room-grid" data-focus="all">
+        <!-- LEFT COLUMN: PLC CABINET + OPERATOR HMI DESK -->
+        <div class="left-column">
+          <!-- STATION 1: PLC CONTROL CABINET & DIN RAIL RACK -->
+          <section id="stationCabinet" class="station-card station-cabinet" aria-label="Main PLC Control Cabinet">
+            <div class="station-header">
+              <div class="station-title-group">
+                <span class="nameplate">PNL-A1</span>
+                <div>
+                  <h2 class="station-title">Main PLC Cabinet &amp; DIN-Rail Rack</h2>
+                  <div class="station-subtitle">24V DC PSU • CPU 1512C • DI16 / DQ16 / AI4 • SINAMICS VFD</div>
+                </div>
+              </div>
+              <span class="station-subtitle" id="busVoltageLabel">L1-L2-L3: 400VAC / 24.1VDC</span>
+            </div>
+
+            <div class="cabinet-inner">
+              <div class="din-rail-rack" title="35mm Top-Hat DIN Rail"></div>
+
+              <div class="rack-modules">
+                <!-- Module 1: 24V DC Power Supply -->
+                <div class="plc-mod dark-mod">
+                  <div class="mod-header">
+                    <div class="mod-type">PSU 24V/10A</div>
+                    <div class="mod-model">SITOP 10A</div>
+                  </div>
+                  <div class="mod-status-block">
+                    <div class="led-row">
+                      <span class="led-item"><span id="ledPsuOk" class="led green on"></span>24V OK</span>
+                      <span id="psuLoadText" style="color:#4ade80;">18%</span>
+                    </div>
+                    <div class="led-row">
+                      <span class="led-item"><span id="ledPsuAlarm" class="led red"></span>OVL</span>
+                      <span>24.1V</span>
+                    </div>
+                  </div>
+                  <div class="term-strip">
+                    <div class="term-screw">L1</div>
+                    <div class="term-screw">N</div>
+                    <div class="term-screw">+24</div>
+                    <div class="term-screw">0V</div>
+                  </div>
+                </div>
+
+                <!-- Module 2: PLC CPU -->
+                <div class="plc-mod">
+                  <div class="mod-header">
+                    <div class="mod-type">CPU MODULE</div>
+                    <div class="mod-model">S7-1512C</div>
+                  </div>
+                  <div class="mod-status-block">
+                    <div class="led-row">
+                      <span class="led-item"><span id="ledCpuRun" class="led green on"></span>RUN</span>
+                      <span class="led-item"><span id="ledCpuStop" class="led amber"></span>STOP</span>
+                    </div>
+                    <div class="led-row">
+                      <span class="led-item"><span id="ledCpuFault" class="led red"></span>FLT</span>
+                      <span class="led-item"><span id="ledCpuComm" class="led cyan on blink"></span>PN</span>
+                    </div>
+                  </div>
+                  <div style="margin-top:6px; display:flex; flex-direction:column; gap:4px;">
+                    <button id="cpuModeToggleBtn" type="button" style="font-family:var(--font-mono);font-size:9px;font-weight:700;padding:4px;border-radius:4px;cursor:pointer;background:#0f172a;color:#f8fafc;border:1px solid #475569;">
+                      KEY: RUN / STOP
+                    </button>
+                  </div>
+                  <div class="term-strip">
+                    <div class="term-screw">X1</div>
+                    <div class="term-screw">X2</div>
+                    <div class="term-screw">DI</div>
+                    <div class="term-screw">DQ</div>
+                  </div>
+                </div>
+
+                <!-- Module 3: Digital Inputs (I0.0 - I0.7) -->
+                <div class="plc-mod">
+                  <div class="mod-header">
+                    <div class="mod-type">DI 8x24VDC</div>
+                    <div class="mod-model">SM 1221</div>
+                  </div>
+                  <div id="diLedMatrix" class="channel-matrix"></div>
+                  <div class="term-strip">
+                    <div class="term-screw">I0.0</div>
+                    <div class="term-screw">I0.2</div>
+                    <div class="term-screw">I0.4</div>
+                    <div class="term-screw">I0.6</div>
+                  </div>
+                </div>
+
+                <!-- Module 4: Digital Outputs (Q0.0 - Q0.7) -->
+                <div class="plc-mod">
+                  <div class="mod-header">
+                    <div class="mod-type">DQ 8x24VDC</div>
+                    <div class="mod-model">SM 1222</div>
+                  </div>
+                  <div id="dqLedMatrix" class="channel-matrix"></div>
+                  <div class="term-strip">
+                    <div class="term-screw">Q0.0</div>
+                    <div class="term-screw">Q0.2</div>
+                    <div class="term-screw">Q0.4</div>
+                    <div class="term-screw">Q0.6</div>
+                  </div>
+                </div>
+
+                <!-- Module 5: Variable Frequency Drive (VFD) -->
+                <div class="plc-mod dark-mod">
+                  <div class="mod-header">
+                    <div class="mod-type">AC VFD 1.5kW</div>
+                    <div class="mod-model">G120C-PN</div>
+                  </div>
+                  <div class="vfd-screen">
+                    <div id="vfdFreqDisplay" class="vfd-main-val">0.0 Hz</div>
+                    <div class="vfd-sub">
+                      <span id="vfdCurrentDisplay">0.0 A</span>
+                      <span id="vfdDirDisplay">STOP</span>
+                    </div>
+                  </div>
+                  <div class="mod-status-block" style="margin-top:6px;">
+                    <div class="led-row">
+                      <span class="led-item"><span id="ledVfdRdy" class="led green on"></span>RDY</span>
+                      <span class="led-item"><span id="ledVfdFlt" class="led red"></span>FLT</span>
+                    </div>
+                  </div>
+                  <div class="term-strip">
+                    <div class="term-screw">U</div>
+                    <div class="term-screw">V</div>
+                    <div class="term-screw">W</div>
+                    <div class="term-screw">PE</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Lower Cabinet: Circuit Breakers + Power Bus Summary -->
+              <div class="cabinet-lower">
+                <div class="mcb-bank">
+                  <div class="breaker-unit">
+                    <button id="mcbMainBtn" class="breaker-switch" type="button" title="Toggle Main 400V Breaker"></button>
+                    <span>QF1 MAIN</span>
+                  </div>
+                  <div class="breaker-unit">
+                    <button id="mcbVfdBtn" class="breaker-switch" type="button" title="Toggle VFD Motor Breaker"></button>
+                    <span>QF2 VFD</span>
+                  </div>
+                  <div class="breaker-unit">
+                    <button id="mcbCtrlBtn" class="breaker-switch" type="button" title="Toggle 24V Control Breaker"></button>
+                    <span>QF3 CTRL</span>
+                  </div>
+                </div>
+
+                <div class="bus-summary">
+                  <div class="bus-line"><span>SEQUENCE:</span><strong id="seqModeLabel">CONTINUOUS</strong></div>
+                  <div class="bus-line"><span>SORTED TOTES:</span><strong id="sortedCountLabel">0</strong></div>
+                  <div class="bus-line"><span>ACTUATOR:</span><strong id="solenoidStateLabel">RETRACTED</strong></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- STATION 2: OPERATOR HMI & CONTROL DESK -->
+          <section id="stationHmi" class="station-card station-hmi" aria-label="Operator HMI and Control Desk">
+            <div class="station-header">
+              <div class="station-title-group">
+                <span class="nameplate">HMI-01</span>
+                <div>
+                  <h2 class="station-title">Operator Control Desk &amp; HMI Touch Panel</h2>
+                  <div class="station-subtitle">Momentary Pushbuttons • Latched E-Stop • Speed Potentiometer • Diagnostics</div>
+                </div>
+              </div>
+              <span class="station-subtitle" id="hmiClockLabel">00:00:00</span>
+            </div>
+
+            <div class="hmi-grid">
+              <!-- Left: Physical Pushbuttons, E-Stop & Setpoint -->
+              <div class="control-panel-box">
+                <div class="pb-matrix">
+                  <div class="pb-item">
+                    <button id="btnStart" class="pb-btn pb-start" type="button" aria-label="Start Cycle"></button>
+                    <span class="pb-label">START (I0.0)</span>
+                  </div>
+                  <div class="pb-item">
+                    <button id="btnStop" class="pb-btn pb-stop" type="button" aria-label="Stop Cycle"></button>
+                    <span class="pb-label">STOP (I0.1)</span>
+                  </div>
+                  <div class="pb-item">
+                    <button id="btnReset" class="pb-btn pb-reset" type="button" aria-label="Fault Reset"></button>
+                    <span class="pb-label">RESET (I0.2)</span>
+                  </div>
+                  <div class="pb-item">
+                    <button id="btnJog" class="pb-btn pb-jog" type="button" aria-label="Jog Motor Forward"></button>
+                    <span class="pb-label">JOG FWD (I0.3)</span>
+                  </div>
+                </div>
+
+                <div class="safety-speed-row">
+                  <div class="estop-wrap">
+                    <div class="estop-collar">
+                      <button id="btnEstop" class="estop-mushroom" type="button" aria-label="Emergency Stop"></button>
+                    </div>
+                    <span id="estopStatusLabel" class="pb-label" style="color:#f87171;">E-STOP OK</span>
+                  </div>
+
+                  <div class="speed-control">
+                    <div class="mode-toggle-bar">
+                      <button id="modeAutoBtn" class="mode-pill-btn active" type="button">AUTO RUN</button>
+                      <button id="modeSortBtn" class="mode-pill-btn" type="button">INDEX SORT</button>
+                    </div>
+                    <div>
+                      <div class="slider-label-row">
+                        <span>VFD SETPOINT</span>
+                        <span id="setpointValText">45.0 Hz</span>
+                      </div>
+                      <input id="speedSlider" class="industrial-slider" type="range" min="10" max="60" step="0.5" value="45" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Interactive HMI Screen -->
+              <div class="hmi-bezel">
+                <div class="hmi-top-bar">
+                  <span style="color:#38bdf8;font-weight:700;">KTP900 HMI</span>
+                  <div class="hmi-tabs">
+                    <button class="hmi-tab active" data-hmitab="overview" type="button">OVERVIEW</button>
+                    <button class="hmi-tab" data-hmitab="analog" type="button">ANALOG</button>
+                    <button class="hmi-tab" data-hmitab="alarms" type="button">ALARMS</button>
+                  </div>
+                </div>
+
+                <div id="hmiViewport" class="hmi-viewport">
+                  <!-- Populated dynamically via JS -->
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- RIGHT COLUMN: AUTOMATED CONVEYOR, MOTOR, ACTUATOR & PROCESS RIG -->
+        <section id="stationRig" class="station-card station-rig" aria-label="Automated Conveyor and Process Rig">
+          <div class="station-header">
+            <div class="station-title-group">
+              <span class="nameplate">RIG-04</span>
+              <div>
+                <h2 class="station-title">Conveyor Line, Pneumatic Diverter &amp; Process Loop</h2>
+                <div class="station-subtitle">3-Phase Induction Drive • Photoelectric Sensors • Solenoid Cylinder • Andon Tower</div>
+              </div>
+            </div>
+            <span class="station-subtitle" id="rigStateBadge">IDLE / READY</span>
+          </div>
+
+          <!-- Top: Conveyor Canvas + Andon Stack Light -->
+          <div class="rig-top-row">
+            <div class="conveyor-bay">
+              <div class="conveyor-canvas-wrap">
+                <canvas id="rigCanvas"></canvas>
+              </div>
+              <div class="rig-sensors-bar">
+                <span class="sensor-chip">
+                  <span id="ledEntrySen" class="led amber"></span>
+                  ENTRY PE (I0.4)
+                </span>
+                <span class="sensor-chip">
+                  <span id="ledSortSen" class="led amber"></span>
+                  SORT PE (I0.5)
+                </span>
+                <button id="spawnToteBtn" type="button" class="util-btn" style="padding:4px 9px;font-size:10px;">
+                  + Feed Package
+                </button>
+              </div>
+            </div>
+
+            <div class="andon-tower-box">
+              <svg class="stack-light-svg" viewBox="0 0 80 160" aria-label="Andon Stack Light">
+                <!-- Mounting pole -->
+                <rect x="35" y="122" width="10" height="32" fill="#475569" stroke="#0f172a" />
+                <rect x="22" y="150" width="36" height="7" rx="2" fill="#1e293b" />
+                <!-- Red lens -->
+                <rect x="22" y="14" width="36" height="32" rx="7" fill="#450a0a" stroke="#94a3b8" stroke-width="2" />
+                <rect id="stackRed" x="25" y="17" width="30" height="26" rx="5" fill="#7f1d1d" opacity="0.45" />
+                <!-- Amber lens -->
+                <rect x="22" y="50" width="36" height="32" rx="7" fill="#451a03" stroke="#94a3b8" stroke-width="2" />
+                <rect id="stackAmber" x="25" y="53" width="30" height="26" rx="5" fill="#78350f" opacity="0.45" />
+                <!-- Green lens -->
+                <rect x="22" y="86" width="36" height="32" rx="7" fill="#052e16" stroke="#94a3b8" stroke-width="2" />
+                <rect id="stackGreen" x="25" y="89" width="30" height="26" rx="5" fill="#14532d" opacity="0.45" />
+              </svg>
+              <div id="andonStatusText" class="stack-caption">ANDON: STANDBY</div>
+            </div>
+          </div>
+
+          <!-- Bottom: 3-Phase AC Motor + Process Tank + Fault Injection -->
+          <div class="rig-bottom-row">
+            <!-- 3-Phase AC Induction Motor -->
+            <div class="sub-rig-card">
+              <div class="sub-rig-title">
+                <span>3-PH AC MOTOR (Q0.0)</span>
+                <span id="motorLedTag" class="led green"></span>
+              </div>
+              <div class="motor-visual-row">
+                <svg class="motor-svg" viewBox="0 0 90 72" aria-label="3-Phase AC Motor">
+                  <!-- Base feet -->
+                  <rect x="16" y="56" width="54" height="6" rx="2" fill="#334155" />
+                  <rect x="20" y="62" width="12" height="5" fill="#1e293b" />
+                  <rect x="54" y="62" width="12" height="5" fill="#1e293b" />
+                  <!-- Finned stator housing -->
+                  <rect x="18" y="16" width="50" height="40" rx="8" fill="#475569" stroke="#94a3b8" stroke-width="1.5" />
+                  <line x1="25" y1="21" x2="61" y2="21" stroke="#1e293b" stroke-width="2" />
+                  <line x1="25" y1="28" x2="61" y2="28" stroke="#1e293b" stroke-width="2" />
+                  <line x1="25" y1="36" x2="61" y2="36" stroke="#1e293b" stroke-width="2" />
+                  <line x1="25" y1="44" x2="61" y2="44" stroke="#1e293b" stroke-width="2" />
+                  <line x1="25" y1="51" x2="61" y2="51" stroke="#1e293b" stroke-width="2" />
+                  <!-- Terminal box -->
+                  <rect x="31" y="7" width="24" height="9" rx="2" fill="#64748b" stroke="#0f172a" />
+                  <!-- Drive shaft & rotating hub -->
+                  <rect x="68" y="32" width="15" height="8" fill="#cbd5e1" />
+                  <circle cx="81" cy="36" r="5" fill="#94a3b8" stroke="#0f172a" />
+                  <line id="motorShaftSpoke" x1="81" y1="31" x2="81" y2="41" stroke="#0f172a" stroke-width="2" />
+                </svg>
+                <div class="motor-telemetry">
+                  <div><span>RPM:</span><strong id="motorRpmVal">0</strong></div>
+                  <div><span>TEMP:</span><strong id="motorTempVal">38.5°C</strong></div>
+                  <div><span>LOAD:</span><strong id="motorLoadVal">0%</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Analog Tank Level & Pressure Loop -->
+            <div class="sub-rig-card">
+              <div class="sub-rig-title">
+                <span>TANK LOOP (AI0/AQ0)</span>
+                <span style="color:#38bdf8;font-size:9px;">4-20mA</span>
+              </div>
+              <div class="tank-gauge-row">
+                <svg class="tank-svg" viewBox="0 0 68 82" aria-label="Analog Process Tank">
+                  <rect x="12" y="8" width="44" height="66" rx="10" fill="#0f172a" stroke="#94a3b8" stroke-width="2" />
+                  <rect id="tankLiquidRect" x="14" y="42" width="40" height="30" rx="7" fill="#0284c7" opacity="0.85" />
+                  <line x1="12" y1="26" x2="20" y2="26" stroke="#64748b" stroke-width="1.5" />
+                  <line x1="12" y1="44" x2="20" y2="44" stroke="#64748b" stroke-width="1.5" />
+                  <line x1="12" y1="62" x2="20" y2="62" stroke="#64748b" stroke-width="1.5" />
+                </svg>
+                <div class="motor-telemetry">
+                  <div><span>LEVEL:</span><strong id="tankLevelVal">54%</strong></div>
+                  <div><span>PRESS:</span><strong id="tankPressVal">2.4 bar</strong></div>
+                  <div><span>AI0 mA:</span><strong id="analogMaVal">12.6 mA</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Fault Injection Bench -->
+            <div class="sub-rig-card">
+              <div class="sub-rig-title">
+                <span>FAULT INJECTION</span>
+                <span style="color:#f87171;font-size:9px;">SAFE TRIP</span>
+              </div>
+              <div class="fault-btn-grid">
+                <button id="fltOverloadBtn" class="fault-inj-btn" type="button">Motor Overload</button>
+                <button id="fltSensorJamBtn" class="fault-inj-btn" type="button">Sensor Blockage</button>
+                <button id="fltOverTempBtn" class="fault-inj-btn" type="button">High Temp/Press</button>
+                <button id="fltVfdCommBtn" class="fault-inj-btn" type="button">VFD Drive Trip</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ======================================================================
+       SLIDE-OVER I/O & LADDER TAG INSPECTOR
+       ====================================================================== -->
+  <aside id="inspectorDrawer" class="inspector-drawer" aria-label="Live I/O and Ladder Tag Inspector">
+    <div class="drawer-header">
+      <span class="drawer-title">LIVE PLC TAG &amp; LADDER EXECUTION MONITOR</span>
+      <button id="closeInspectorBtn" class="close-btn" type="button" aria-label="Close Inspector">&times;</button>
+    </div>
+    <div class="drawer-body">
+      <div>
+        <div style="color:#94a3b8;margin-bottom:6px;font-weight:700;">LADDER LOGIC STATE (OB1 MAIN SCAN)</div>
+        <div id="ladderRungsContainer" class="rung-box"></div>
+      </div>
+
+      <div>
+        <div style="color:#94a3b8;margin-bottom:6px;font-weight:700;">DIGITAL &amp; ANALOG PROCESS TAGS</div>
+        <table class="io-table">
+          <thead>
+            <tr>
+              <th>TAG</th>
+              <th>DESCRIPTION</th>
+              <th>STATE</th>
+            </tr>
+          </thead>
+          <tbody id="ioTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ======================================================================
+       GITHUB PAGES DEPLOYMENT MODAL
+       ====================================================================== -->
+  <div id="pagesModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pagesModalTitle">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 id="pagesModalTitle">Static GitHub Pages Deployment</h3>
+        <button id="closePagesModalBtn" class="close-btn" type="button">&times;</button>
+      </div>
+      <p>
+        This entire PLC Demo Room is contained in a single static <code style="color:#38bdf8;">index.html</code> file using pure HTML5, CSS3, SVG, Canvas, and vanilla JavaScript—zero build steps or external backend servers required.
+      </p>
+      <div class="code-snippet">1. Save this file as index.html in your GitHub repository root.
+2. Push to the main branch.
+3. Go to Settings → Pages → Source: "Deploy from a branch" (main / root).</div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button id="okPagesModalBtn" class="util-btn" type="button">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       VANILLA JAVASCRIPT PLC SCAN ENGINE, HMI & RIG RENDERER
+       ====================================================================== -->
+  <script>
+    (function () {
+      "use strict";
+
+      /* ----------------------------------------------------------------------
+         1. PLC & PLANT STATE MODEL
+         ---------------------------------------------------------------------- */
+      const plc = {
+        mode: "RUN",           // "RUN" | "STOP" | "FAULT"
+        opMode: "AUTO",        // "AUTO" | "SORT"
+        running: false,        // Latching start/stop run command
+        jogging: false,        // Momentary jog input I0.3
+        estopLatched: false,   // NC E-stop safety contact
+        faultCode: null,       // null | "OVERLOAD" | "SENSOR_JAM" | "HIGH_TEMP" | "VFD_TRIP"
+        activeFaults: {
+          overload: false,
+          sensorJam: false,
+          overTemp: false,
+          vfdTrip: false
+        },
+        breakers: {
+          main400V: true,
+          vfd: true,
+          ctrl24V: true
+        },
+        setpointHz: 45.0,
+        actualHz: 0.0,
+        motorCurrentA: 0.0,
+        motorRpm: 0,
+        motorTempC: 38.5,
+        tankLevelPct: 54.0,
+        tankPressBar: 2.4,
+        actuatorExtended: false,
+        actuatorTimer: 0,
+        sortedCount: 0,
+        scanCounter: 0,
+        scanTimeMs: 2.3,
+        hmiTab: "overview",
+        alarms: [
+          { type: "info", text: "07:30:00 — PLC CPU 1512C entered RUN mode; PROFINET IO healthy." }
+        ],
+        // Digital Inputs I0.0 - I0.7
+        di: {
+          "I0.0": false, // START PB
+          "I0.1": false, // STOP PB
+          "I0.2": false, // RESET PB
+          "I0.3": false, // JOG FWD PB
+          "I0.4": false, // Entry Photoelectric Sensor
+          "I0.5": false, // Diverter Sort Photoelectric Sensor
+          "I0.6": true,  // E-Stop OK (TRUE when healthy)
+          "I0.7": true   // Motor Overload Relay OK (TRUE when healthy)
+        },
+        // Digital Outputs Q0.0 - Q0.7
+        dq: {
+          "Q0.0": false, // VFD / Conveyor Motor Contactor
+          "Q0.1": false, // Pneumatic Diverter Solenoid Valve
+          "Q0.2": false, // Andon Green Beacon
+          "Q0.3": false, // Andon Amber Beacon
+          "Q0.4": false, // Andon Red Beacon
+          "Q0.5": false, // HMI Run Pilot Lamp
+          "Q0.6": false, // Tank Fill Valve
+          "Q0.7": false  // Fault Horn / Buzzer
+        }
+      };
+
+      /* ----------------------------------------------------------------------
+         2. CONVEYOR PACKAGES / TOTES ENTITY LIST
+         ---------------------------------------------------------------------- */
+      const packages = [
+        { x: 0.16, type: "STD", sorted: false },
+        { x: 0.48, type: "SORT", sorted: false }
+      ];
+      let beltOffsetPx = 0;
+      let shaftAngleRad = 0;
+
+      /* ----------------------------------------------------------------------
+         3. DOM ELEMENT REFERENCES
+         ---------------------------------------------------------------------- */
+      const el = {
+        demoRoomGrid: document.getElementById("demoRoomGrid"),
+        plcStatusPill: document.getElementById("plcStatusPill"),
+        plcStatusText: document.getElementById("plcStatusText"),
+        scanTimeVal: document.getElementById("scanTimeVal"),
+        scanCountVal: document.getElementById("scanCountVal"),
+
+        // Cabinet LEDs & VFD
+        ledPsuOk: document.getElementById("ledPsuOk"),
+        ledPsuAlarm: document.getElementById("ledPsuAlarm"),
+        psuLoadText: document.getElementById("psuLoadText"),
+        ledCpuRun: document.getElementById("ledCpuRun"),
+        ledCpuStop: document.getElementById("ledCpuStop"),
+        ledCpuFault: document.getElementById("ledCpuFault"),
+        ledCpuComm: document.getElementById("ledCpuComm"),
+        diLedMatrix: document.getElementById("diLedMatrix"),
+        dqLedMatrix: document.getElementById("dqLedMatrix"),
+        vfdFreqDisplay: document.getElementById("vfdFreqDisplay"),
+        vfdCurrentDisplay: document.getElementById("vfdCurrentDisplay"),
+        vfdDirDisplay: document.getElementById("vfdDirDisplay"),
+        ledVfdRdy: document.getElementById("ledVfdRdy"),
+        ledVfdFlt: document.getElementById("ledVfdFlt"),
+        busVoltageLabel: document.getElementById("busVoltageLabel"),
+        seqModeLabel: document.getElementById("seqModeLabel"),
+        sortedCountLabel: document.getElementById("sortedCountLabel"),
+        solenoidStateLabel: document.getElementById("solenoidStateLabel"),
+
+        // Breakers & Controls
+        mcbMainBtn: document.getElementById("mcbMainBtn"),
+        mcbVfdBtn: document.getElementById("mcbVfdBtn"),
+        mcbCtrlBtn: document.getElementById("mcbCtrlBtn"),
+        cpuModeToggleBtn: document.getElementById("cpuModeToggleBtn"),
+        btnStart: document.getElementById("btnStart"),
+        btnStop: document.getElementById("btnStop"),
+        btnReset: document.getElementById("btnReset"),
+        btnJog: document.getElementById("btnJog"),
+        btnEstop: document.getElementById("btnEstop"),
+        estopStatusLabel: document.getElementById("estopStatusLabel"),
+        modeAutoBtn: document.getElementById("modeAutoBtn"),
+        modeSortBtn: document.getElementById("modeSortBtn"),
+        speedSlider: document.getElementById("speedSlider"),
+        setpointValText: document.getElementById("setpointValText"),
+
+        // HMI Screen
+        hmiViewport: document.getElementById("hmiViewport"),
+        hmiClockLabel: document.getElementById("hmiClockLabel"),
+
+        // Rig & Andon
+        rigCanvas: document.getElementById("rigCanvas"),
+        rigStateBadge: document.getElementById("rigStateBadge"),
+        ledEntrySen: document.getElementById("ledEntrySen"),
+        ledSortSen: document.getElementById("ledSortSen"),
+        spawnToteBtn: document.getElementById("spawnToteBtn"),
+        stackRed: document.getElementById("stackRed"),
+        stackAmber: document.getElementById("stackAmber"),
+        stackGreen: document.getElementById("stackGreen"),
+        andonStatusText: document.getElementById("andonStatusText"),
+        motorLedTag: document.getElementById("motorLedTag"),
+        motorShaftSpoke: document.getElementById("motorShaftSpoke"),
+        motorRpmVal: document.getElementById("motorRpmVal"),
+        motorTempVal: document.getElementById("motorTempVal"),
+        motorLoadVal: document.getElementById("motorLoadVal"),
+        tankLiquidRect: document.getElementById("tankLiquidRect"),
+        tankLevelVal: document.getElementById("tankLevelVal"),
+        tankPressVal: document.getElementById("tankPressVal"),
+        analogMaVal: document.getElementById("analogMaVal"),
+
+        // Fault Buttons
+        fltOverloadBtn: document.getElementById("fltOverloadBtn"),
+        fltSensorJamBtn: document.getElementById("fltSensorJamBtn"),
+        fltOverTempBtn: document.getElementById("fltOverTempBtn"),
+        fltVfdCommBtn: document.getElementById("fltVfdCommBtn"),
+
+        // Drawer & Modal
+        toggleInspectorBtn: document.getElementById("toggleInspectorBtn"),
+        inspectorDrawer: document.getElementById("inspectorDrawer"),
+        closeInspectorBtn: document.getElementById("closeInspectorBtn"),
+        ladderRungsContainer: document.getElementById("ladderRungsContainer"),
+        ioTableBody: document.getElementById("ioTableBody"),
+        openPagesModalBtn: document.getElementById("openPagesModalBtn"),
+        pagesModal: document.getElementById("pagesModal"),
+        closePagesModalBtn: document.getElementById("closePagesModalBtn"),
+        okPagesModalBtn: document.getElementById("okPagesModalBtn")
+      };
+
+      /* ----------------------------------------------------------------------
+         4. BUILD DYNAMIC DI / DQ CHANNEL LED MATRICES
+         ---------------------------------------------------------------------- */
+      function buildChannelMatrices() {
+        const diKeys = Object.keys(plc.di);
+        const dqKeys = Object.keys(plc.dq);
+
+        el.diLedMatrix.innerHTML = diKeys.map((k) =>
+          `<div class="ch-cell"><span>${k}</span><span id="led_${k.replace(".", "_")}" class="led green"></span></div>`
+        ).join("");
+
+        el.dqLedMatrix.innerHTML = dqKeys.map((k) =>
+          `<div class="ch-cell"><span>${k}</span><span id="led_${k.replace(".", "_")}" class="led amber"></span></div>`
+        ).join("");
+      }
+
+      function pushAlarm(type, message) {
+        const now = new Date();
+        const stamp = now.toTimeString().slice(0, 8);
+        plc.alarms.unshift({ type, text: `${stamp} — ${message}` });
+        if (plc.alarms.length > 25) plc.alarms.pop();
+      }
+
+      /* ----------------------------------------------------------------------
+         5. PLC SCAN CYCLE LOGIC (OB1)
+         ---------------------------------------------------------------------- */
+      function raiseFault(code, alarmMsg) {
+        if (!plc.activeFaults[code.toLowerCase().replace("_", "")]) {
+          // Map standard code keys
+        }
+        if (plc.mode !== "FAULT" || plc.faultCode !== code) {
+          plc.mode = "FAULT";
+          plc.faultCode = code;
+          plc.running = false;
+          pushAlarm("fault", alarmMsg);
+        }
+      }
+
+      function runPlcScan(dt) {
+        plc.scanCounter += 1;
+        plc.scanTimeMs = (1.9 + Math.random() * 0.9).toFixed(1);
+
+        const powerHealthy = plc.breakers.main400V && plc.breakers.ctrl24V;
+
+        // Update safety DI contacts
+        plc.di["I0.6"] = !plc.estopLatched;
+        plc.di["I0.7"] = !plc.activeFaults.overload;
+
+        // Evaluate fault conditions when power is present
+        if (powerHealthy) {
+          if (plc.estopLatched && plc.mode === "RUN") {
+            plc.mode = "FAULT";
+            plc.faultCode = "ESTOP";
+            plc.running = false;
+            pushAlarm("fault", "E-STOP mushroom latched — Safe Torque Off engaged.");
+          }
+          if (plc.activeFaults.overload && plc.mode !== "FAULT") {
+            plc.mode = "FAULT";
+            plc.faultCode = "OVERLOAD";
+            plc.running = false;
+            pushAlarm("fault", "M1 Thermal Overload Relay tripped (I0.7 = 0).");
+          }
+          if (plc.activeFaults.vfdTrip && plc.mode !== "FAULT") {
+            plc.mode = "FAULT";
+            plc.faultCode = "VFD_TRIP";
+            plc.running = false;
+            pushAlarm("fault", "SINAMICS VFD DC-Bus / Overcurrent fault.");
+          }
+          if (plc.activeFaults.overTemp && plc.mode !== "FAULT") {
+            plc.mode = "FAULT";
+            plc.faultCode = "HIGH_TEMP";
+            plc.running = false;
+            pushAlarm("fault", "Process Tank High Temp / Pressure alarm.");
+          }
+        }
+
+        // Fault Reset logic (I0.2)
+        if (plc.di["I0.2"] && powerHealthy) {
+          const canClear =
+            !plc.estopLatched &&
+            !plc.activeFaults.overload &&
+            !plc.activeFaults.vfdTrip &&
+            !plc.activeFaults.overTemp;
+
+          if (plc.mode === "FAULT" && canClear) {
+            plc.mode = "RUN";
+            plc.faultCode = null;
+            pushAlarm("info", "Faults cleared and acknowledged via Reset (I0.2).");
+          }
+        }
+
+        // Start / Stop latching logic when in RUN mode
+        if (powerHealthy && plc.mode === "RUN") {
+          if (plc.di["I0.0"] && !plc.estopLatched) {
+            if (!plc.running) {
+              plc.running = true;
+              pushAlarm("info", `Cycle started in ${plc.opMode} mode at ${plc.setpointHz.toFixed(1)} Hz.`);
+            }
+          }
+          if (plc.di["I0.1"]) {
+            if (plc.running) {
+              plc.running = false;
+              pushAlarm("info", "Cycle stopped via Stop pushbutton (I0.1).");
+            }
+          }
+        } else {
+          plc.running = false;
+        }
+
+        // Digital Outputs (Q0.0 - Q0.7)
+        const vfdReady = powerHealthy && plc.breakers.vfd && !plc.activeFaults.vfdTrip && !plc.estopLatched;
+        const motorCmd = (plc.mode === "RUN") && vfdReady && (plc.running || plc.di["I0.3"]);
+
+        plc.dq["Q0.0"] = motorCmd;
+        plc.dq["Q0.5"] = plc.running;
+        plc.dq["Q0.2"] = plc.mode === "RUN" && plc.running;
+        plc.dq["Q0.3"] = plc.mode === "RUN" && !plc.running;
+        plc.dq["Q0.4"] = plc.mode === "FAULT";
+        plc.dq["Q0.7"] = plc.mode === "FAULT" && !plc.di["I0.2"];
+
+        // Pneumatic diverter actuator logic in SORT mode
+        if (plc.actuatorTimer > 0) {
+          plc.actuatorTimer = Math.max(0, plc.actuatorTimer - dt);
+          plc.actuatorExtended = plc.actuatorTimer > 0;
+        } else {
+          plc.actuatorExtended = false;
+        }
+        plc.dq["Q0.1"] = plc.actuatorExtended;
+
+        // VFD frequency & motor physics
+        const targetHz = motorCmd ? (plc.di["I0.3"] && !plc.running ? 18.0 : plc.setpointHz) : 0.0;
+        const accelRate = 28.0; // Hz per second
+        if (plc.actualHz < targetHz) {
+          plc.actualHz = Math.min(targetHz, plc.actualHz + accelRate * dt);
+        } else if (plc.actualHz > targetHz) {
+          plc.actualHz = Math.max(targetHz, plc.actualHz - accelRate * 1.4 * dt);
+        }
+
+        const speedRatio = plc.actualHz / 60.0;
+        plc.motorRpm = Math.round(speedRatio * 1450);
+        plc.motorCurrentA = motorCmd
+          ? Number((0.85 + speedRatio * 2.45 + (plc.actuatorExtended ? 0.35 : 0)).toFixed(2))
+          : Number((plc.actualHz * 0.02).toFixed(2));
+
+        const targetTemp = plc.activeFaults.overTemp
+          ? 88.5
+          : (34.0 + speedRatio * 24.0 + (plc.activeFaults.overload ? 18.0 : 0));
+        plc.motorTempC += (targetTemp - plc.motorTempC) * Math.min(1, dt * 0.6);
+
+        // Tank level & pressure simulation (AI0 / AQ0)
+        const fillValveOpen = powerHealthy && plc.mode === "RUN" && plc.tankLevelPct < 78;
+        plc.dq["Q0.6"] = fillValveOpen;
+        if (fillValveOpen) {
+          plc.tankLevelPct = Math.min(92, plc.tankLevelPct + dt * 2.1);
+        } else if (plc.running) {
+          plc.tankLevelPct = Math.max(22, plc.tankLevelPct - dt * 1.4);
+        }
+        if (plc.activeFaults.overTemp) {
+          plc.tankLevelPct = Math.min(96, plc.tankLevelPct + dt * 5.0);
+        }
+        plc.tankPressBar = Number((1.1 + (plc.tankLevelPct / 100) * 2.8 + (plc.activeFaults.overTemp ? 1.9 : 0)).toFixed(1));
+
+        // Conveyor belt & tote movement
+        const beltSpeedNorm = (plc.actualHz / 60.0) * 0.22; // normalized width per sec
+        beltOffsetPx = (beltOffsetPx + (plc.actualHz / 60.0) * 145 * dt) % 28;
+        shaftAngleRad = (shaftAngleRad + (plc.motorRpm / 60) * Math.PI * 2 * dt) % (Math.PI * 2);
+
+        let entryHit = false;
+        let sortHit = false;
+
+        for (let i = packages.length - 1; i >= 0; i--) {
+          const pkg = packages[i];
+          const jammedAtSensor = plc.activeFaults.sensorJam && pkg.x >= 0.44 && pkg.x <= 0.52;
+          if (!jammedAtSensor && beltSpeedNorm > 0) {
+            pkg.x += beltSpeedNorm * dt;
+          }
+
+          if (Math.abs(pkg.x - 0.22) < 0.045) entryHit = true;
+          if (Math.abs(pkg.x - 0.52) < 0.045) {
+            sortHit = true;
+            if (plc.opMode === "SORT" && pkg.type === "SORT" && !pkg.sorted && !plc.actuatorExtended) {
+              pkg.sorted = true;
+              plc.actuatorTimer = 0.85;
+              plc.sortedCount += 1;
+            }
+          }
+
+          if (pkg.x > 1.06) {
+            packages.splice(i, 1);
+          }
+        }
+
+        // Auto-replenish packages gently when running in AUTO/SORT
+        if (plc.running && packages.length < 2 && Math.random() < dt * 0.75) {
+          packages.push({
+            x: -0.06,
+            type: plc.opMode === "SORT" && Math.random() > 0.45 ? "SORT" : "STD",
+            sorted: false
+          });
+        }
+
+        plc.di["I0.4"] = entryHit;
+        plc.di["I0.5"] = sortHit;
+      }
+
+      /* ----------------------------------------------------------------------
+         6. RENDER HARDWARE UI, HMI SCREEN, ANDON & INSPECTOR
+         ---------------------------------------------------------------------- */
+      function renderHardwareAndHmi() {
+        const powerHealthy = plc.breakers.main400V && plc.breakers.ctrl24V;
+
+        // Top status pill
+        el.plcStatusPill.className = "live-pill";
+        if (!powerHealthy) {
+          el.plcStatusText.textContent = "NO PWR";
+          el.plcStatusPill.classList.add("stopped");
+        } else if (plc.mode === "FAULT") {
+          el.plcStatusText.textContent = "FAULT";
+          el.plcStatusPill.classList.add("faulted");
+        } else if (plc.mode === "STOP") {
+          el.plcStatusText.textContent = "STOP";
+          el.plcStatusPill.classList.add("stopped");
+        } else {
+          el.plcStatusText.textContent = plc.running ? "RUN • AUTO" : "RUN • IDLE";
+        }
+
+        el.scanTimeVal.textContent = `${plc.scanTimeMs}ms`;
+        el.scanCountVal.textContent = String(plc.scanCounter);
+
+        // PSU & CPU LEDs
+        el.ledPsuOk.classList.toggle("on", plc.breakers.ctrl24V);
+        el.ledPsuAlarm.classList.toggle("on", !plc.breakers.ctrl24V);
+        el.psuLoadText.textContent = plc.breakers.ctrl24V ? (plc.dq["Q0.0"] ? "34%" : "18%") : "0V";
+
+        el.ledCpuRun.classList.toggle("on", powerHealthy && plc.mode === "RUN");
+        el.ledCpuStop.classList.toggle("on", powerHealthy && plc.mode === "STOP");
+        el.ledCpuFault.classList.toggle("on", powerHealthy && plc.mode === "FAULT");
+        el.ledCpuComm.classList.toggle("on", powerHealthy);
+
+        // DI / DQ LEDs
+        Object.entries(plc.di).forEach(([tag, val]) => {
+          const ledEl = document.getElementById(`led_${tag.replace(".", "_")}`);
+          if (ledEl) ledEl.classList.toggle("on", powerHealthy && Boolean(val));
+        });
+
+        Object.entries(plc.dq).forEach(([tag, val]) => {
+          const ledEl = document.getElementById(`led_${tag.replace(".", "_")}`);
+          if (ledEl) ledEl.classList.toggle("on", powerHealthy && Boolean(val));
+        });
+
+        // VFD OLED readout
+        const vfdPowered = plc.breakers.main400V && plc.breakers.vfd;
+        el.vfdFreqDisplay.textContent = vfdPowered ? `${plc.actualHz.toFixed(1)} Hz` : "---.- Hz";
+        el.vfdCurrentDisplay.textContent = vfdPowered ? `${plc.motorCurrentA.toFixed(2)} A` : "0.00 A";
+        el.vfdDirDisplay.textContent = !vfdPowered
+          ? "PWR OFF"
+          : plc.activeFaults.vfdTrip
+          ? "TRIP"
+          : plc.actualHz > 0.2
+          ? "FWD"
+          : "STOP";
+
+        el.ledVfdRdy.classList.toggle("on", vfdPowered && !plc.activeFaults.vfdTrip);
+        el.ledVfdFlt.classList.toggle("on", vfdPowered && plc.activeFaults.vfdTrip);
+
+        el.busVoltageLabel.textContent = `${plc.breakers.main400V ? "400VAC" : "0VAC"} / ${plc.breakers.ctrl24V ? "24.1VDC" : "0VDC"}`;
+        el.seqModeLabel.textContent = plc.opMode === "SORT" ? "INDEX SORT" : "CONTINUOUS";
+        el.sortedCountLabel.textContent = String(plc.sortedCount);
+        el.solenoidStateLabel.textContent = plc.actuatorExtended ? "EXTENDED (Q0.1)" : "RETRACTED";
+
+        // E-Stop visual state
+        el.btnEstop.classList.toggle("latched", plc.estopLatched);
+        el.estopStatusLabel.textContent = plc.estopLatched ? "LATCHED!" : "E-STOP OK";
+        el.estopStatusLabel.style.color = plc.estopLatched ? "#f87171" : "#4ade80";
+
+        // Sensor chips & motor telemetry
+        el.ledEntrySen.classList.toggle("on", powerHealthy && plc.di["I0.4"]);
+        el.ledSortSen.classList.toggle("on", powerHealthy && plc.di["I0.5"]);
+        el.motorLedTag.classList.toggle("on", plc.dq["Q0.0"]);
+        el.motorRpmVal.textContent = String(plc.motorRpm);
+        el.motorTempVal.textContent = `${plc.motorTempC.toFixed(1)}°C`;
+        el.motorLoadVal.textContent = `${Math.round((plc.motorCurrentA / 3.6) * 100)}%`;
+
+        // Rotate motor shaft spoke
+        const deg = (shaftAngleRad * 180) / Math.PI;
+        el.motorShaftSpoke.setAttribute("transform", `rotate(${deg.toFixed(1)} 81 36)`);
+
+        // Tank visual & analog scaling (4-20 mA)
+        const liquidHeight = Math.max(6, Math.min(64, (plc.tankLevelPct / 100) * 64));
+        const liquidY = 72 - liquidHeight;
+        el.tankLiquidRect.setAttribute("y", String(liquidY));
+        el.tankLiquidRect.setAttribute("height", String(liquidHeight));
+        const maVal = (4.0 + (plc.tankLevelPct / 100) * 16.0).toFixed(1);
+        el.tankLevelVal.textContent = `${Math.round(plc.tankLevelPct)}%`;
+        el.tankPressVal.textContent = `${plc.tankPressBar.toFixed(1)} bar`;
+        el.analogMaVal.textContent = `${maVal} mA`;
+
+        // Andon stack light tower
+        const redOn = plc.mode === "FAULT" || plc.estopLatched;
+        const amberOn = !redOn && plc.mode === "RUN" && !plc.running;
+        const greenOn = !redOn && plc.running;
+
+        el.stackRed.setAttribute("fill", redOn ? "#ef4444" : "#7f1d1d");
+        el.stackRed.setAttribute("opacity", redOn ? "1" : "0.35");
+
+        el.stackAmber.setAttribute("fill", amberOn ? "#f59e0b" : "#78350f");
+        el.stackAmber.setAttribute("opacity", amberOn ? "1" : "0.35");
+
+        el.stackGreen.setAttribute("fill", greenOn ? "#22c55e" : "#14532d");
+        el.stackGreen.setAttribute("opacity", greenOn ? "1" : "0.35");
+
+        el.andonStatusText.textContent = redOn
+          ? "ANDON: FAULT ALARM"
+          : greenOn
+          ? "ANDON: LINE RUNNING"
+          : amberOn
+          ? "ANDON: STANDBY"
+          : "ANDON: OFF";
+
+        el.rigStateBadge.textContent = redOn
+          ? `FAULT: ${plc.faultCode || "TRIP"}`
+          : greenOn
+          ? `RUNNING (${plc.opMode})`
+          : "IDLE / READY";
+
+        // HMI clock & screen content
+        const now = new Date();
+        el.hmiClockLabel.textContent = now.toTimeString().slice(0, 8);
+        renderHmiViewport(maVal);
+
+        // Inspector drawer if open
+        if (el.inspectorDrawer.classList.contains("open")) {
+          renderInspectorDrawer(maVal);
+        }
+      }
+
+      function renderHmiViewport(maVal) {
+        if (plc.hmiTab === "overview") {
+          el.hmiViewport.innerHTML = `
+            <div class="hmi-kpi-grid">
+              <div class="hmi-kpi"><span>CONVEYOR</span><strong>${plc.actualHz.toFixed(1)} Hz</strong></div>
+              <div class="hmi-kpi"><span>MOTOR RPM</span><strong>${plc.motorRpm}</strong></div>
+              <div class="hmi-kpi"><span>SORTED</span><strong>${plc.sortedCount}</strong></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:4px 2px;color:#cbd5e1;">
+              <span>MODE: <strong style="color:#38bdf8;">${plc.mode} / ${plc.opMode}</strong></span>
+              <span>ACTUATOR: <strong style="color:${plc.actuatorExtended ? "#4ade80" : "#94a3b8"};">${plc.actuatorExtended ? "EXTEND" : "HOME"}</strong></span>
+            </div>
+            <div style="font-size:9px;color:#94a3b8;line-height:1.45;background:rgba(15,23,42,0.7);padding:6px;border-radius:4px;">
+              ${plc.mode === "FAULT"
+                ? `<span style="color:#f87171;font-weight:700;">ACTIVE FAULT (${plc.faultCode}):</span> Clear condition &amp; press RESET (I0.2).`
+                : "System nominal. Press START (I0.0) to energize Q0.0 VFD output or use JOG FWD (I0.3) for manual inching."}
+            </div>
+          `;
+        } else if (plc.hmiTab === "analog") {
+          el.hmiViewport.innerHTML = `
+            <div class="hmi-kpi-grid">
+              <div class="hmi-kpi"><span>AI0 LEVEL</span><strong>${Math.round(plc.tankLevelPct)}%</strong></div>
+              <div class="hmi-kpi"><span>AI1 PRESS</span><strong>${plc.tankPressBar.toFixed(1)}b</strong></div>
+              <div class="hmi-kpi"><span>4-20mA</span><strong>${maVal}</strong></div>
+            </div>
+            <div style="font-size:9.5px;color:#cbd5e1;line-height:1.5;">
+              <div>• AI0 Scaled Range: 0.0 – 100.0 % Tank Fill (${maVal} mA)</div>
+              <div>• AQ0 Speed Ref: ${((plc.actualHz / 60) * 10).toFixed(2)} V / ${plc.actualHz.toFixed(1)} Hz</div>
+              <div>• Motor Winding Temp: ${plc.motorTempC.toFixed(1)} °C</div>
+            </div>
+          `;
+        } else {
+          el.hmiViewport.innerHTML = `
+            <div class="alarm-log-box">
+              ${plc.alarms.map((a) => `<div class="alarm-entry ${a.type === "info" ? "info" : ""}">${a.text}</div>`).join("")}
+            </div>
+          `;
+        }
+      }
+
+      function renderInspectorDrawer(maVal) {
+        const rungs = [
+          {
+            cls: plc.mode === "RUN" && plc.running ? "energized" : plc.mode === "FAULT" ? "faulted" : "",
+            text: `R001: [I0.0 START] + [Q0.5 RUN] --[/ I0.1 STOP] --[/ I0.6 ESTOP] --[/ I0.7 OVL] ---> (Q0.5 RUN_LATCH)`
+          },
+          {
+            cls: plc.dq["Q0.0"] ? "energized" : "",
+            text: `R002: ([Q0.5 RUN] + [I0.3 JOG]) --[VFD_RDY] ---> (Q0.0 VFD_RUN @ ${plc.actualHz.toFixed(1)}Hz)`
+          },
+          {
+            cls: plc.dq["Q0.1"] ? "energized" : "",
+            text: `R003: [I0.5 SORT_PE] --[SORT_MODE] --[TOTE_FLAG] ---> (Q0.1 PNEU_DIVERTER)`
+          },
+          {
+            cls: plc.mode === "FAULT" ? "faulted" : "",
+            text: `R004: [I0.2 RESET] --[NO_FAULTS] ---> (CLR_FAULT_WORD)`
+          }
+        ];
+
+        el.ladderRungsContainer.innerHTML = rungs.map((r) => `<div class="rung-line ${r.cls}">${r.text}</div>`).join("");
+
+        const tagRows = [
+          ["I0.0", "Start Pushbutton", plc.di["I0.0"]],
+          ["I0.1", "Stop Pushbutton (NC)", plc.di["I0.1"]],
+          ["I0.2", "Fault Reset PB", plc.di["I0.2"]],
+          ["I0.3", "Jog Forward PB", plc.di["I0.3"]],
+          ["I0.4", "Entry Photoelectric", plc.di["I0.4"]],
+          ["I0.5", "Sort Photoelectric", plc.di["I0.5"]],
+          ["Q0.0", "VFD Motor Contactor", plc.dq["Q0.0"]],
+          ["Q0.1", "Diverter Solenoid", plc.dq["Q0.1"]],
+          ["Q0.4", "Andon Red Beacon", plc.dq["Q0.4"]],
+          ["AI0", "Tank Level (4-20mA)", `${Math.round(plc.tankLevelPct)}% (${maVal}mA)`]
+        ];
+
+        el.ioTableBody.innerHTML = tagRows.map(([tag, desc, val]) => {
+          const isBool = typeof val === "boolean";
+          const disp = isBool ? (val ? "TRUE (1)" : "FALSE (0)") : val;
+          const cls = isBool ? (val ? "tag-badge-on" : "tag-badge-off") : "";
+          return `<tr><td><strong>${tag}</strong></td><td>${desc}</td><td class="${cls}">${disp}</td></tr>`;
+        }).join("");
+      }
+
+      /* ----------------------------------------------------------------------
+         7. CANVAS CONVEYOR & PNEUMATIC ACTUATOR RENDERER
+         ---------------------------------------------------------------------- */
+      function resizeRigCanvas() {
+        const rect = el.rigCanvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        el.rigCanvas.width = Math.max(100, Math.floor(rect.width * dpr));
+        el.rigCanvas.height = Math.max(100, Math.floor(rect.height * dpr));
+      }
+
+      function drawRigCanvas() {
+        const ctx = el.rigCanvas.getContext("2d");
+        const w = el.rigCanvas.width;
+        const h = el.rigCanvas.height;
+        const dpr = w / Math.max(1, el.rigCanvas.clientWidth || w);
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const cw = w / dpr;
+        const ch = h / dpr;
+        ctx.clearRect(0, 0, cw, ch);
+
+        const beltY = ch * 0.62;
+        const beltLeft = cw * 0.08;
+        const beltRight = cw * 0.92;
+        const beltLen = beltRight - beltLeft;
+
+        // Support legs
+        ctx.fillStyle = "#263244";
+        ctx.fillRect(beltLeft + 24, beltY + 14, 10, ch - beltY - 14);
+        ctx.fillRect(beltRight - 34, beltY + 14, 10, ch - beltY - 14);
+
+        // Conveyor frame & belt
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = "#64748b";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(beltLeft, beltY - 6, beltLen, 20, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Moving belt chevrons
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(beltLeft + 4, beltY - 4, beltLen - 8, 16, 6);
+        ctx.clip();
+        ctx.strokeStyle = plc.dq["Q0.0"] ? "#38bdf8" : "#475569";
+        ctx.lineWidth = 1.5;
+        for (let x = beltLeft - 28 + beltOffsetPx; x < beltRight + 28; x += 28) {
+          ctx.beginPath();
+          ctx.moveTo(x, beltY - 4);
+          ctx.lineTo(x + 10, beltY + 12);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Rollers along belt
+        const rollerCount = 7;
+        for (let i = 0; i <= rollerCount; i++) {
+          const rx = beltLeft + (i / rollerCount) * beltLen;
+          ctx.fillStyle = "#94a3b8";
+          ctx.beginPath();
+          ctx.arc(rx, beltY + 4, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Photoelectric sensor posts (I0.4 Entry & I0.5 Sort)
+        const drawSensor = (normX, active, label) => {
+          const sx = beltLeft + normX * beltLen;
+          ctx.strokeStyle = "#64748b";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(sx, beltY - 6);
+          ctx.lineTo(sx, beltY - 44);
+          ctx.stroke();
+
+          ctx.fillStyle = active ? "#f59e0b" : "#334155";
+          ctx.beginPath();
+          ctx.arc(sx, beltY - 46, 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (active) {
+            ctx.strokeStyle = "rgba(245, 158, 11, 0.55)";
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(sx, beltY - 42);
+            ctx.lineTo(sx, beltY - 6);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "600 9px 'JetBrains Mono', monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(label, sx, beltY - 54);
+        };
+
+        drawSensor(0.22, plc.di["I0.4"], "PE I0.4");
+        drawSensor(0.52, plc.di["I0.5"], "PE I0.5");
+
+        // Pneumatic Diverter Actuator above sort point
+        const actX = beltLeft + 0.52 * beltLen;
+        const actBaseY = 22;
+        ctx.fillStyle = "#475569";
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(actX - 18, actBaseY, 36, 16);
+        ctx.strokeRect(actX - 18, actBaseY, 36, 16);
+
+        const rodExtension = plc.actuatorExtended ? 26 : 8;
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(actX - 3, actBaseY + 16, 6, rodExtension);
+        ctx.fillStyle = plc.actuatorExtended ? "#22c55e" : "#64748b";
+        ctx.fillRect(actX - 12, actBaseY + 16 + rodExtension, 24, 6);
+
+        // Packages / Totes on belt
+        packages.forEach((pkg) => {
+          const px = beltLeft + pkg.x * beltLen;
+          const boxW = 28;
+          const boxH = 22;
+          const py = beltY - 6 - boxH;
+          if (px > beltLeft - 35 && px < beltRight + 35) {
+            ctx.fillStyle = pkg.type === "SORT" ? "#0284c7" : "#d97706";
+            ctx.strokeStyle = "#f8fafc";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(px - boxW / 2, py, boxW, boxH, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "700 8px 'JetBrains Mono', monospace";
+            ctx.textAlign = "center";
+            ctx.fillText(pkg.type, px, py + 14);
+          }
+        });
+
+        ctx.restore();
+      }
+
+      /* ----------------------------------------------------------------------
+         8. EVENT LISTENERS & INTERACTIVE CONTROLS
+         ---------------------------------------------------------------------- */
+      function bindEvents() {
+        // Camera zone selector
+        document.querySelectorAll(".cam-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll(".cam-btn").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            el.demoRoomGrid.setAttribute("data-focus", btn.dataset.cam || "all");
+          });
+        });
+
+        // Momentary pushbuttons
+        const bindMomentary = (domBtn, diTag) => {
+          const press = () => { plc.di[diTag] = true; };
+          const release = () => { plc.di[diTag] = false; };
+          domBtn.addEventListener("mousedown", press);
+          domBtn.addEventListener("touchstart", (e) => { e.preventDefault(); press(); }, { passive: false });
+          window.addEventListener("mouseup", release);
+          window.addEventListener("touchend", release);
+        };
+
+        bindMomentary(el.btnStart, "I0.0");
+        bindMomentary(el.btnStop, "I0.1");
+        bindMomentary(el.btnReset, "I0.2");
+        bindMomentary(el.btnJog, "I0.3");
+
+        // Latched E-Stop button
+        el.btnEstop.addEventListener("click", () => {
+          plc.estopLatched = !plc.estopLatched;
+          if (!plc.estopLatched) {
+            pushAlarm("info", "E-Stop mushroom twisted & released. Press RESET (I0.2) to clear fault.");
+          }
+        });
+
+        // CPU key switch RUN / STOP toggle
+        el.cpuModeToggleBtn.addEventListener("click", () => {
+          if (plc.mode === "FAULT") {
+            pushAlarm("info", "Acknowledge fault with RESET (I0.2) before switching CPU mode.");
+            return;
+          }
+          plc.mode = plc.mode === "RUN" ? "STOP" : "RUN";
+          pushAlarm("info", `CPU key switch set to ${plc.mode}.`);
+        });
+
+        // Breakers
+        el.mcbMainBtn.addEventListener("click", () => {
+          plc.breakers.main400V = !plc.breakers.main400V;
+          el.mcbMainBtn.classList.toggle("tripped", !plc.breakers.main400V);
+        });
+        el.mcbVfdBtn.addEventListener("click", () => {
+          plc.breakers.vfd = !plc.breakers.vfd;
+          el.mcbVfdBtn.classList.toggle("tripped", !plc.breakers.vfd);
+        });
+        el.mcbCtrlBtn.addEventListener("click", () => {
+          plc.breakers.ctrl24V = !plc.breakers.ctrl24V;
+          el.mcbCtrlBtn.classList.toggle("tripped", !plc.breakers.ctrl24V);
+        });
+
+        // AUTO vs SORT mode
+        el.modeAutoBtn.addEventListener("click", () => {
+          plc.opMode = "AUTO";
+          el.modeAutoBtn.classList.add("active");
+          el.modeSortBtn.classList.remove("active");
+        });
+        el.modeSortBtn.addEventListener("click", () => {
+          plc.opMode = "SORT";
+          el.modeSortBtn.classList.add("active");
+          el.modeAutoBtn.classList.remove("active");
+        });
+
+        // Speed setpoint slider
+        el.speedSlider.addEventListener("input", () => {
+          plc.setpointHz = parseFloat(el.speedSlider.value);
+          el.setpointValText.textContent = `${plc.setpointHz.toFixed(1)} Hz`;
+        });
+
+        // HMI tabs
+        document.querySelectorAll(".hmi-tab").forEach((tab) => {
+          tab.addEventListener("click", () => {
+            document.querySelectorAll(".hmi-tab").forEach((t) => t.classList.remove("active"));
+            tab.classList.add("active");
+            plc.hmiTab = tab.dataset.hmitab;
+            renderHardwareAndHmi();
+          });
+        });
+
+        // Spawn package on conveyor
+        el.spawnToteBtn.addEventListener("click", () => {
+          packages.push({
+            x: 0.02,
+            type: plc.opMode === "SORT" && packages.length % 2 === 0 ? "SORT" : "STD",
+            sorted: false
+          });
+        });
+
+        // Fault injectors
+        const toggleFault = (btn, key, code, msg) => {
+          btn.addEventListener("click", () => {
+            plc.activeFaults[key] = !plc.activeFaults[key];
+            btn.classList.toggle("active-fault", plc.activeFaults[key]);
+            if (plc.activeFaults[key]) {
+              raiseFault(code, msg);
+            } else {
+              pushAlarm("info", `${code} condition cleared; press RESET (I0.2) to restore RUN.`);
+            }
+          });
+        };
+
+        toggleFault(el.fltOverloadBtn, "overload", "OVERLOAD", "Injected Motor Overload trip.");
+        toggleFault(el.fltSensorJamBtn, "sensorJam", "SENSOR_JAM", "Injected Sort Sensor blockage at PE I0.5.");
+        toggleFault(el.fltOverTempBtn, "overTemp", "HIGH_TEMP", "Injected Process Tank High Temp / Pressure.");
+        toggleFault(el.fltVfdCommBtn, "vfdTrip", "VFD_TRIP", "Injected VFD Inverter fault trip.");
+
+        // Inspector Drawer & GitHub Pages Modal
+        el.toggleInspectorBtn.addEventListener("click", () => {
+          el.inspectorDrawer.classList.toggle("open");
+          el.toggleInspectorBtn.classList.toggle("active-drawer", el.inspectorDrawer.classList.contains("open"));
+        });
+        el.closeInspectorBtn.addEventListener("click", () => {
+          el.inspectorDrawer.classList.remove("open");
+          el.toggleInspectorBtn.classList.remove("active-drawer");
+        });
+
+        el.openPagesModalBtn.addEventListener("click", () => el.pagesModal.classList.add("open"));
+        el.closePagesModalBtn.addEventListener("click", () => el.pagesModal.classList.remove("open"));
+        el.okPagesModalBtn.addEventListener("click", () => el.pagesModal.classList.remove("open"));
+        el.pagesModal.addEventListener("click", (e) => {
+          if (e.target === el.pagesModal) el.pagesModal.classList.remove("open");
+        });
+
+        window.addEventListener("resize", resizeRigCanvas);
+      }
+
+      /* ----------------------------------------------------------------------
+         9. INITIALIZATION & ANIMATION LOOP
+         ---------------------------------------------------------------------- */
+      buildChannelMatrices();
+      bindEvents();
+      resizeRigCanvas();
+      renderHardwareAndHmi();
+
+      let lastTs = performance.now();
+      function frame(ts) {
+        const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+        lastTs = ts;
+
+        runPlcScan(dt);
+        renderHardwareAndHmi();
+        drawRigCanvas();
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
